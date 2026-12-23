@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { detect, render, type Raw, type RenderOpts } from './cvops'
+import { detect, erase, render, type Raw, type RenderOpts } from './cvops'
 
 let ready: Promise<any> | undefined
 async function load(url: string) {
@@ -12,11 +12,11 @@ async function load(url: string) {
   return { cv } // bọc lại: cv có .then nên trả thẳng sẽ bị await lặp
 }
 
-self.onmessage = async (e: MessageEvent<{ id: number; url: string; img?: Raw; opts?: RenderOpts }>) => {
-  const { id, url, img, opts } = e.data
+self.onmessage = async (e: MessageEvent<{ id: number; url: string; img?: Raw; opts?: RenderOpts; mask?: Raw }>) => {
+  const { id, url, img, opts, mask } = e.data
   try {
     const { cv } = await (ready ??= load(url).catch(err => { ready = undefined; throw err }))
-    const out = !img ? null : opts ? render(cv, img, opts) : detect(cv, img)
+    const out = !img ? null : mask ? erase(cv, img, mask) : opts ? render(cv, img, opts) : detect(cv, img)
     postMessage({ id, out }, out && 'data' in out ? [out.data.buffer] : [])
   } catch (err) {
     postMessage({ id, error: err instanceof Error ? err.message : `Lỗi xử lý ảnh (${String(err)})` })

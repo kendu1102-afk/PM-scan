@@ -25,6 +25,7 @@ export function Camera({ folderId, docId }: { folderId: string | null; docId?: s
   const [count, setCount] = useState(0)
   const [hasFront, setHasFront] = useState(false)
   const shooting = useRef(false)
+  const tilt = useTilt(settings.level)
 
   useEffect(() => {
     let live = true
@@ -134,11 +135,15 @@ export function Camera({ folderId, docId }: { folderId: string | null; docId?: s
     <header class="bar">
       <IconBtn n="close" label="Đóng máy ảnh" onClick={done} /><h1 />
       {torch !== null && <IconBtn n="flash" label="Đèn" on={torch} onClick={toggleTorch} />}
+      <button aria-pressed={settings.grid} onClick={() => setSettings({ grid: !settings.grid })}>Lưới</button>
+      <button aria-pressed={settings.level} onClick={() => setSettings({ level: !settings.level })}>Thủy bình</button>
       <button aria-pressed={settings.autoShot} onClick={() => setSettings({ autoShot: !settings.autoShot })}>Tự chụp: {settings.autoShot ? 'bật' : 'tắt'}</button>
     </header>
     <div class="view">
       <video ref={video} playsInline muted />
       {quad && mode !== 'qr' && <svg class="live" viewBox={`0 0 ${dim[0]} ${dim[1]}`}><polygon points={quad.map(([x, y]) => `${x * dim[0]},${y * dim[1]}`).join(' ')} /></svg>}
+      {settings.grid && <div class="grid3" />}
+      {settings.level && tilt && <div class={`level${Math.hypot(...tilt) < 3 ? ' ok' : ''}`} role="status" aria-label={Math.hypot(...tilt) < 3 ? 'Máy đã thăng bằng' : 'Máy đang nghiêng'}><i style={{ transform: `translate(${Math.max(-24, Math.min(24, tilt[0]))}px, ${Math.max(-24, Math.min(24, tilt[1]))}px)` }} /></div>}
       {err ? <div class="empty" style={{ color: '#ddd' }}>{err}</div> : tip && <div class="hint"><span>{tip}</span></div>}
     </div>
     <div class="modes">{MODES.map(([k, l]) => <button key={k} class={mode === k ? 'on' : ''} aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}</div>
@@ -148,6 +153,19 @@ export function Camera({ folderId, docId }: { folderId: string | null; docId?: s
       {count > 0 || hasFront ? <button class="main" onClick={done}>Xong{count > 0 && ` (${count})`}</button> : <span />}
     </div>
   </div>
+}
+
+/** Độ nghiêng [trái-phải, trước-sau] so với mặt phẳng nằm ngang, tính bằng độ. null = máy không có cảm biến. */
+function useTilt(on: boolean) {
+  const [t, set] = useState<[number, number] | null>(null)
+  useEffect(() => {
+    if (!on) return
+    const f = (e: DeviceOrientationEvent) => { if (e.beta !== null && e.gamma !== null) set([e.gamma, e.beta]) }
+    ;(DeviceOrientationEvent as any).requestPermission?.().catch(() => {}) // iPhone phải xin phép
+    addEventListener('deviceorientation', f)
+    return () => removeEventListener('deviceorientation', f)
+  }, [on])
+  return t
 }
 
 const showCode = (text: string) => open<void>(close => <>

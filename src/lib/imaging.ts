@@ -9,7 +9,7 @@ const url = new URL('opencv/opencv.js', document.baseURI).href
 let worker: Worker | undefined
 let seq = 0
 const waiting = new Map<number, { ok: (v: any) => void; fail: (e: Error) => void }>()
-function call(img?: Raw, opts?: RenderOpts): Promise<any> {
+function call(img?: Raw, opts?: RenderOpts, mask?: Raw): Promise<any> {
   if (!worker) {
     worker = new Worker(new URL('./cv.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = e => {
@@ -27,7 +27,7 @@ function call(img?: Raw, opts?: RenderOpts): Promise<any> {
   return new Promise((ok, fail) => {
     const id = ++seq
     waiting.set(id, { ok, fail })
-    worker!.postMessage({ id, url, img, opts }, img ? [img.data.buffer] : [])
+    worker!.postMessage({ id, url, img, opts, mask }, img ? [img.data.buffer] : [])
   })
 }
 export const warmUp = () => { call().catch(() => {}) }
@@ -72,6 +72,7 @@ export async function makePage(store: Store, src: Blob | HTMLVideoElement | HTML
 export async function drawAnnots(g: CanvasRenderingContext2D, W: number, H: number, annots: Annot[], store: Store) {
   const L = Math.max(W, H)
   for (const a of annots) {
+    if (a.type === 'erase') continue // đã xử lý lên điểm ảnh trong eraseSpots
     g.save()
     if (a.type === 'box' || a.type === 'pen') {
       g.beginPath()
@@ -105,6 +106,25 @@ export async function drawAnnots(g: CanvasRenderingContext2D, W: number, H: numb
   }
 }
 
+/** Xóa các vùng đã tô khỏi ảnh trang, trước khi vẽ chú thích. */
+async function eraseSpots(c: HTMLCanvasElement, annots: Annot[]) {
+  const spots = annots.filter(a => a.type === 'erase')
+  if (!spots.length) return
+  const mask = canvas(c.width, c.height), g = ctx2d(mask)
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, c.width, c.height)
+  g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'
+  for (const a of spots) {
+    g.lineWidth = a.size * Math.max(c.width, c.height)
+    g.beginPath()
+    a.pts.forEach(([x, y], i) => (i ? g.lineTo(x * c.width, y * c.height) : g.moveTo(x * c.width, y * c.height)))
+    g.lineTo(a.pts[a.pts.length - 1][0] * c.width + 0.1, a.pts[a.pts.length - 1][1] * c.height)
+    g.stroke()
+  }
+  const out: Raw = await call(raw(c), undefined, raw(mask))
+  ctx2d(c).putImageData(new ImageData(out.data as Uint8ClampedArray<ArrayBuffer>, out.width, out.height), 0, 0)
+}
+
 export class MissingImage extends Error { constructor() { super('Ảnh gốc chưa tải về máy, hãy đồng bộ khi có mạng') } }
 
 /** Dựng trang đã nắn, lọc, xoay và chú thích. */
@@ -118,6 +138,7 @@ export async function renderPage(store: Store, p: Page, maxSide = MAX_SIDE, anno
   const out: Raw = await call(raw(src), { quad: p.quad, rot: p.rot, filter, bright: p.bright, contrast: p.contrast, outW: Math.max(1, Math.round(fw * k)), outH: Math.max(1, Math.round(fh * k)) })
   const c = canvas(out.width, out.height), g = ctx2d(c)
   g.putImageData(new ImageData(out.data as Uint8ClampedArray<ArrayBuffer>, out.width, out.height), 0, 0)
+  await eraseSpots(c, p.annots) // luôn xóa, kể cả khi không vẽ chú thích
   if (annots) await drawAnnots(g, c.width, c.height, p.annots, store)
   return c
 }

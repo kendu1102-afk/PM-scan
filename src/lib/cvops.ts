@@ -144,6 +144,19 @@ function eraseRules(cv: any, gray: any) {
   })
 }
 
+/** Xóa vùng đã tô (mask khác 0) bằng cách lấp từ xung quanh. */
+export function erase(cv: any, img: Raw, mask: Raw): Raw {
+  return scope(own => {
+    const src = own(cv.matFromImageData(img)), mk = own(cv.matFromImageData(mask)), m = own(new cv.Mat()), one = own(new cv.Mat())
+    cv.cvtColor(src, m, cv.COLOR_RGBA2RGB)
+    cv.cvtColor(mk, one, cv.COLOR_RGBA2GRAY)
+    cv.threshold(one, one, 40, 255, cv.THRESH_BINARY)
+    cv.inpaint(m, one, m, 5, cv.INPAINT_TELEA)
+    cv.cvtColor(m, m, cv.COLOR_RGB2RGBA)
+    return { data: new Uint8ClampedArray(m.data), width: m.cols, height: m.rows }
+  })
+}
+
 export function render(cv: any, img: Raw, o: RenderOpts): Raw {
   return scope(own => {
     const src = own(cv.matFromImageData(img)), m = own(new cv.Mat())
@@ -161,6 +174,12 @@ export function render(cv: any, img: Raw, o: RenderOpts): Raw {
         flat.copyTo(m)
         levels(cv, m, v => ((v - 50) / 180) * 255)
       }
+    } else if (o.filter === 'eco' || o.filter === 'invert') {
+      cv.cvtColor(m, m, cv.COLOR_RGB2GRAY)
+      flatten(cv, m, m)
+      // Tiết kiệm mực: nét chữ nhạt đi còn 60%. Đảo ngược: chữ sáng trên nền tối.
+      const ink = (v: number) => ((v - 40) / 190) * 255
+      levels(cv, m, o.filter === 'eco' ? v => 255 - (255 - Math.max(0, Math.min(255, ink(v)))) * 0.6 : v => 255 - ink(v))
     } else if (o.filter === 'gray' || o.filter === 'bw' || o.filter === 'ocr') {
       cv.cvtColor(m, m, cv.COLOR_RGB2GRAY)
       flatten(cv, m, m)

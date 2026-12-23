@@ -22,9 +22,9 @@ export function useRecs(): Rec[] | null {
 }
 
 // ---- Cài đặt ----
-export interface Settings { autoSync: boolean; wifiOnly: boolean; autoOcr: boolean; autoShot: boolean; theme: 'auto' | 'light' | 'dark'; view: 'list' | 'grid'; sort: 'new' | 'name' }
+export interface Settings { autoSync: boolean; wifiOnly: boolean; autoOcr: boolean; autoShot: boolean; grid: boolean; level: boolean; theme: 'auto' | 'light' | 'dark'; view: 'list' | 'grid'; sort: 'new' | 'name' }
 const KEY = 'pmscan.settings'
-export const settings: Settings = { autoSync: true, wifiOnly: false, autoOcr: false, autoShot: false, theme: 'auto', view: 'list', sort: 'new', ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+export const settings: Settings = { autoSync: true, wifiOnly: false, autoOcr: false, autoShot: false, grid: false, level: false, theme: 'auto', view: 'list', sort: 'new', ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
 const watchers = new Set<() => void>()
 export function setSettings(c: Partial<Settings>) {
   Object.assign(settings, c)

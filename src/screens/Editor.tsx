@@ -8,7 +8,7 @@ import { busy, fail, Icon, IconBtn, open, PageImg, prompt, toast, useUrl } from 
 import { turn } from './DocScreen'
 
 type Tab = 'view' | 'crop' | 'filter' | 'draw'
-const FILTERS: [Filter, string][] = [['magic', 'Rõ nét'], ['bw', 'Đen trắng'], ['gray', 'Xám'], ['light', 'Dịu'], ['original', 'Ảnh gốc']]
+const FILTERS: [Filter, string][] = [['magic', 'Rõ nét'], ['bw', 'Đen trắng'], ['gray', 'Xám'], ['light', 'Dịu'], ['eco', 'Tiết kiệm mực'], ['invert', 'Đảo ngược'], ['original', 'Ảnh gốc']]
 
 /** Khung vừa khít vùng xem, giữ đúng tỉ lệ. */
 function useFit(ratio: number, zoom = 1) {
@@ -48,7 +48,7 @@ export function Editor({ docId, pageId }: { docId: string; pageId: string }) {
     } else if (tab === 'filter') await store.updatePage(docId, pageId, p => ({ ...p, filter: draft!.filter, bright: draft!.bright, contrast: draft!.contrast }))
     else {
       // Vùng che thay đổi thì bỏ chữ đã nhận dạng, kẻo chữ bị che vẫn nằm ẩn trong PDF
-      const boxes = (a: Annot[]) => JSON.stringify(a.filter(x => x.type === 'box'))
+      const boxes = (a: Annot[]) => JSON.stringify(a.filter(x => x.type === 'box' || x.type === 'erase'))
       const redo = boxes(draft!.annots) !== boxes(page.annots)
       await store.updatePage(docId, pageId, p => ({ ...p, annots: draft!.annots, ...(redo && { text: undefined, words: undefined }) }))
     }
@@ -149,25 +149,30 @@ function usePreview(page: Page, annots: boolean) {
       ctx2d(ref.current).drawImage(c, 0, 0)
     }).catch(fail), 60)
     return () => { live = false; clearTimeout(t) }
-  }, [page.filter, page.bright, page.contrast])
+  }, [page.filter, page.bright, page.contrast, JSON.stringify(page.annots.filter(a => a.type === 'erase'))])
   return ref
 }
 
 function Colors({ page, set, all }: { page: Page; set: (c: Partial<Page>) => void; all?: () => void }) {
-  const [w, h] = pageSize(page), [ref, box] = useFit(w / h), cv = usePreview(page, true)
+  const [w, h] = pageSize(page), [ref, box] = useFit(w / h)
+  const [before, setBefore] = useState(false)
+  const cv = usePreview(before ? { ...page, filter: 'original', bright: 0, contrast: 0 } : page, true)
   return <>
     <div class="stage fixed" ref={ref}><div class="fitbox" style={box.css}><canvas ref={cv} /></div></div>
     <div class="tools">
       <div class="scroll">{FILTERS.map(([k, l]) => <button key={k} class={page.filter === k ? 'on' : ''} aria-pressed={page.filter === k} onClick={() => set({ filter: k })}>{l}</button>)}</div>
       <Slide label="Độ sáng" v={page.bright} min={-100} max={100} on={bright => set({ bright })} />
       <Slide label="Tương phản" v={page.contrast} min={-100} max={100} on={contrast => set({ contrast })} />
-      {all && <button onClick={all}>Áp dụng cho tất cả trang</button>}
+      <div class="seg">
+        <button class={before ? 'on' : ''} aria-pressed={before} onClick={() => setBefore(!before)}>So sánh với ảnh gốc</button>
+        {all && <button onClick={all}>Áp dụng cho tất cả trang</button>}
+      </div>
     </div>
   </>
 }
 
 const COLORS = ['#12389e', '#c4161c', '#111111', '#1c7a43', '#ffd400']
-type Tool = 'move' | 'pen' | 'mark' | 'hide'
+type Tool = 'move' | 'pen' | 'mark' | 'hide' | 'erase'
 
 function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
   const [w, h] = pageSize(page), [ref, box] = useFit(w / h), base = usePreview(page, false), L = Math.max(w, h)
@@ -182,7 +187,14 @@ function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
     drawAnnots(ctx2d(c), c.width, c.height, temp ? [...list, temp] : list, store).then(() => {
       if (!ok || !top.current) return
       top.current.width = c.width; top.current.height = c.height
-      ctx2d(top.current).drawImage(c, 0, 0)
+      const g = ctx2d(top.current)
+      g.drawImage(c, 0, 0)
+      if (temp?.type === 'erase') { // vệt đỏ cho biết đang tô chỗ nào
+        g.strokeStyle = 'rgba(220,40,40,.45)'; g.lineWidth = temp.size * Math.max(c.width, c.height); g.lineCap = g.lineJoin = 'round'
+        g.beginPath()
+        temp.pts.forEach(([x, y], i) => (i ? g.lineTo(x * c.width, y * c.height) : g.moveTo(x * c.width, y * c.height)))
+        g.stroke()
+      }
     })
     return () => { ok = false }
   }, [list, temp])
@@ -206,7 +218,7 @@ function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
     }
     setSel(null)
     live.current = { from: p }
-    setTemp(tool === 'hide' ? { type: 'box', color: '#ffffff', pts: [p, p, p, p] } : { type: 'pen', color, size: (tool === 'mark' ? size * 4 : size) / 1500, alpha: tool === 'mark' ? 0.4 : 1, pts: [p] })
+    setTemp(tool === 'erase' ? { type: 'erase', size: (size * 6) / 1500, pts: [p] } : tool === 'hide' ? { type: 'box', color: '#ffffff', pts: [p, p, p, p] } : { type: 'pen', color, size: (tool === 'mark' ? size * 4 : size) / 1500, alpha: tool === 'mark' ? 0.4 : 1, pts: [p] })
   }
   const change = (c: Record<string, unknown>) => set(list.map((a, i) => (i === sel ? ({ ...a, ...c } as Annot) : a)))
   const move = (e: PointerEvent) => {
@@ -214,7 +226,7 @@ function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
     if (!s) return
     const p = at(e, top.current!)
     if (s.orig) return change({ at: [clamp(s.orig[0] + p[0] - s.from[0]), clamp(s.orig[1] + p[1] - s.from[1])] })
-    setTemp(t => t?.type === 'pen' ? { ...t, pts: [...t.pts, p] } : t?.type === 'box' ? { ...t, pts: [s.from, [p[0], s.from[1]], p, [s.from[0], p[1]]] } : t)
+    setTemp(t => t?.type === 'pen' || t?.type === 'erase' ? { ...t, pts: [...t.pts, p] } : t?.type === 'box' ? { ...t, pts: [s.from, [p[0], s.from[1]], p, [s.from[0], p[1]]] } : t)
   }
   const up = () => {
     live.current = null
@@ -224,7 +236,14 @@ function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
   const place = (a: Annot) => { set([...list, a]); setSel(list.length); setTool('move') }
   const addText = async (value = '') => { const t = await prompt('Thêm chữ', value, 'Đặt lên trang', { multi: true }); if (t) place({ type: 'text', at: [0.5, 0.5], text: t, color: color === '#ffd400' ? COLORS[0] : color, size: 0.02, angle: 0 }) }
   const addSign = async () => { const s = await open<Signature>(close => <SignSheet close={close} />); if (s) place({ type: 'image', at: [0.5, 0.75], blob: s.blob, w: 0.2, ratio: s.ratio, angle: 0 }) }
-  const stamp = () => addText(new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))
+  const now = () => new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const stamp = () => addText(now())
+  /** Ngày giờ kèm tọa độ GPS nơi đang đứng, dùng cho ảnh hiện trường. */
+  const stampGps = async () => {
+    const at = await busy('Đang lấy tọa độ…', () => new Promise<GeolocationPosition>((ok, no) =>
+      navigator.geolocation.getCurrentPosition(ok, () => no(new Error('Không lấy được tọa độ. Hãy bật định vị và cho phép ứng dụng dùng vị trí.')), { enableHighAccuracy: true, timeout: 20000 })))
+    if (at) await addText(`${now()}\n${at.coords.latitude.toFixed(6)}, ${at.coords.longitude.toFixed(6)} (±${Math.round(at.coords.accuracy)} m)`)
+  }
 
   return <>
     <div class="stage fixed" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
@@ -238,14 +257,15 @@ function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
         <Slide label="Góc" v={Math.round(cur.angle)} min={-180} max={180} on={angle => change({ angle })} />
         <div class="seg"><button class="danger" onClick={() => { set(list.filter((_, i) => i !== sel)); setSel(null) }}>Xóa</button><button onClick={() => setSel(null)}>Xong</button></div>
       </> : <>
-        {tool !== 'hide' && tool !== 'move' && <><div class="scroll">{COLORS.map(c => <button key={c} class={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} aria-label={`Màu ${c}`} aria-pressed={c === color} onClick={() => setColor(c)} />)}</div>
+        {tool === 'erase' && <><Slide label="Cỡ tẩy" v={size} min={1} max={20} on={setSize} /><small>Tô lên vết bẩn, lỗ ghim, ngón tay. Hợp với nền giấy trơn.</small></>}
+        {tool !== 'hide' && tool !== 'move' && tool !== 'erase' && <><div class="scroll">{COLORS.map(c => <button key={c} class={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} aria-label={`Màu ${c}`} aria-pressed={c === color} onClick={() => setColor(c)} />)}</div>
           <Slide label="Nét" v={size} min={1} max={20} on={setSize} /></>}
         {tool === 'move' && <small>Chạm vào chữ hoặc chữ ký để di chuyển, đổi cỡ, xoay.</small>}
         {tool === 'hide' && <small>Kéo để che trắng một vùng. Ảnh gốc vẫn được giữ trên máy và Drive.</small>}
       </>}
       <div class="scroll">
-        {([['pen', 'Bút'], ['mark', 'Bút dạ quang'], ['hide', 'Che trắng'], ['move', 'Di chuyển']] as [Tool, string][]).map(([k, l]) => <button key={k} class={tool === k ? 'on' : ''} aria-pressed={tool === k} onClick={() => { setTool(k); setSel(null); if (k === 'mark') setColor('#ffd400'); else if (k === 'pen' && color === '#ffd400') setColor(COLORS[0]) }}>{l}</button>)}
-        <button onClick={() => addText()}>Chữ</button><button onClick={addSign}>Chữ ký</button><button onClick={stamp}>Ngày giờ</button>
+        {([['pen', 'Bút'], ['mark', 'Bút dạ quang'], ['hide', 'Che trắng'], ['erase', 'Xóa vết'], ['move', 'Di chuyển']] as [Tool, string][]).map(([k, l]) => <button key={k} class={tool === k ? 'on' : ''} aria-pressed={tool === k} onClick={() => { setTool(k); setSel(null); if (k === 'mark') setColor('#ffd400'); else if (k === 'pen' && color === '#ffd400') setColor(COLORS[0]) }}>{l}</button>)}
+        <button onClick={() => addText()}>Chữ</button><button onClick={addSign}>Chữ ký</button><button onClick={stamp}>Ngày giờ</button><button onClick={() => stampGps().catch(fail)}>Giờ + tọa độ</button>
         <IconBtn n="undo" label="Bỏ ghi chú cuối" disabled={!list.length} onClick={() => { set(list.slice(0, -1)); setSel(null) }} />
       </div>
     </div>

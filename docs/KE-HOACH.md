@@ -27,9 +27,9 @@ Trên Drive có thư mục `Hiếu Scan`:
 
 | Nhóm | Đã có |
 |---|---|
-| Quét | Tự dò mép, tự chụp, chụp nhiều trang, đèn, thẻ hai mặt ghép A4, tách đôi trang sách, mã QR, nhập ảnh, nhập PDF |
-| Chỉnh | Kéo góc có kính lúp, nắn phẳng, xóa bóng, 5 chế độ màu, độ sáng, tương phản, xoay |
-| Ghi chú | Bút, bút dạ quang, chữ, ngày giờ, che trắng, ảnh chữ ký (vẽ tay hoặc lấy từ ảnh) |
+| Quét | Tự dò mép, tự chụp, chụp nhiều trang, đèn, lưới, thủy bình, thẻ hai mặt ghép A4, tách đôi trang sách, mã QR, nhập ảnh, nhập PDF |
+| Chỉnh | Kéo góc có kính lúp, nắn phẳng, xóa bóng, 7 chế độ màu (thêm tiết kiệm mực, đảo ngược), so sánh với ảnh gốc, xóa vết bẩn, độ sáng, tương phản, xoay |
+| Ghi chú | Bút, bút dạ quang, chữ, ngày giờ (kèm tọa độ GPS), che trắng, ảnh chữ ký (vẽ tay hoặc lấy từ ảnh) |
 | Nhận dạng chữ | Tiếng Việt và Anh, sửa được, PDF tìm kiếm được |
 | Xuất | PDF (A4, A3, Letter, mật khẩu, dấu chìm), JPG, ảnh dài, Word, Excel, văn bản |
 | Quản lý | Thư mục lồng nhau, nhãn, đánh dấu sao, tìm theo nội dung, gộp, tách, sắp xếp trang, thùng rác |
@@ -39,14 +39,14 @@ Trên Drive có thư mục `Hiếu Scan`:
 
 - Chia sẻ bằng liên kết và cùng ghi chú trực tuyến (tạm thời chia sẻ tệp PDF ngay trên Drive).
 - Chữ ký số có giá trị pháp lý. Ảnh chữ ký trong ứng dụng **không** phải chữ ký số.
-- Dịch, tóm tắt bằng AI; xóa ngón tay, vết bẩn; nắn trang giấy cong; đọc chữ viết tay.
+- Dịch, tóm tắt bằng AI; tự nhận ra ngón tay, vết bẩn (hiện phải tô tay); xuất PowerPoint; nắn trang giấy cong; đọc chữ viết tay.
 - Mở khóa bằng vân tay; fax; in trực tiếp (in qua nút Chia sẻ).
 
 ## 4. Các bước tiếp theo
 
 1. Dùng thử trên điện thoại thật: chất lượng ảnh, tốc độ, tự chụp trong điều kiện công trường.
 2. Đưa bản web lên một địa chỉ `https` cho iPhone và máy tính.
-3. Bổ sung theo nhu cầu: mẫu tên hồ sơ theo công trình và lý trình, đóng dấu tọa độ GPS, mở khóa vân tay.
+3. Bổ sung theo nhu cầu: mẫu tên hồ sơ theo công trình và lý trình, mở khóa vân tay.
 
 ## 5. Giới hạn cần biết
 
