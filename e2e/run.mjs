@@ -11,7 +11,8 @@ let pw
 try { pw = createRequire(import.meta.url)('playwright') } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright') }
 const OUT = 'e2e/out'
 mkdirSync(OUT, { recursive: true })
-const server = await preview({ preview: { port: 4199 } }), URL_ = 'http://localhost:4199/'
+// Phục vụ ở đường dẫn con, giống GitHub Pages
+const server = await preview({ base: '/PM-scan/', preview: { port: 4199 } }), URL_ = 'http://localhost:4199/PM-scan/'
 let b = await pw.chromium.launch()
 await photo(b, `${OUT}/photo.jpg`)
 await b.close()

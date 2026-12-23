@@ -24,9 +24,11 @@ Cài trên điện thoại khác và đăng nhập cùng tài khoản Google là
 
 ## C. Dùng trên iPhone, iPad, máy tính
 
-1. Chạy `npm run build` rồi đưa thư mục `dist` lên một địa chỉ `https`.
-2. Trong **cùng dự án Google Cloud** ở phần B, tạo thêm client loại **Web application**, mục *Authorized JavaScript origins* điền địa chỉ đó (chỉ phần tên miền, ví dụ `https://ten-mien.vn`).
-3. Mở địa chỉ trên trình duyệt, vào **Cài đặt**, dán Client ID, bấm **Đăng nhập Google**.
+Bản web tự xuất bản lên GitHub Pages: <https://kendu1102-afk.github.io/PM-scan/>
+
+1. Bật một lần: vào **Settings > Pages** của kho mã, mục **Source** chọn **GitHub Actions**. Sau đó vào **Actions**, mở lần chạy mới nhất, bấm **Re-run jobs**.
+2. Trong **cùng dự án Google Cloud** ở phần B, tạo thêm client loại **Web application**, mục *Authorized JavaScript origins* điền `https://kendu1102-afk.github.io` (không có phần `/PM-scan/`).
+3. Mở bản web, vào **Cài đặt**, dán Client ID, bấm **Đăng nhập Google**. Muốn khỏi phải dán trên từng máy: thêm biến `GOOGLE_CLIENT_ID` ở **Settings > Secrets and variables > Actions > Variables** rồi chạy lại Actions.
 4. iPhone: trong Safari bấm **Chia sẻ > Thêm vào MH chính** để có biểu tượng như ứng dụng.
 
 Phải dùng chung một dự án Google Cloud, vì quyền `drive.file` cấp theo dự án. Khác dự án thì máy này không thấy tệp của máy kia.
