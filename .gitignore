@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/opencv/
+public/tess/
+e2e/out/
+*.keystore
+*.jks
+keystore.properties
+.env*

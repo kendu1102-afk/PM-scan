@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PM Scan</string>
+    <string name="title_activity_main">PM Scan</string>
+    <string name="package_name">vn.pmscan.app</string>
+    <string name="custom_url_scheme">vn.pmscan.app</string>
+</resources>
