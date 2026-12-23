@@ -1,4 +1,4 @@
-# Cài đặt PM Scan
+# Cài đặt Hiếu Scan
 
 ## A. Cài lên điện thoại Android (Android 8 trở lên)
 
@@ -10,9 +10,9 @@
 
 Google bắt buộc mỗi ứng dụng phải đăng ký thì mới cho đăng nhập. Việc này miễn phí nhưng phải do chủ tài khoản làm.
 
-1. Vào <https://console.cloud.google.com>, tạo dự án mới tên `PM Scan`.
+1. Vào <https://console.cloud.google.com>, tạo dự án mới tên `Hiếu Scan`.
 2. Vào **APIs & Services > Library**, tìm **Google Drive API**, bấm **Enable**.
-3. Vào **Google Auth Platform** (hoặc *OAuth consent screen*), bấm **Get started**: điền tên `PM Scan`, email của bạn, chọn **External**.
+3. Vào **Google Auth Platform** (hoặc *OAuth consent screen*), bấm **Get started**: điền tên `Hiếu Scan`, email của bạn, chọn **External**.
 4. Mục **Data Access**, thêm quyền `https://www.googleapis.com/auth/drive.file`.
 5. Mục **Audience**, bấm **Publish app**. Quyền `drive.file` thuộc loại không nhạy cảm. Nếu để ở chế độ *Testing*, chỉ các email trong danh sách thử mới đăng nhập được.
 6. Mục **Clients**, bấm **Create client**, chọn **Android**:

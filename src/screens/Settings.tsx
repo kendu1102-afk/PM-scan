@@ -42,7 +42,7 @@ export function SettingsScreen() {
       <div class="panel"><p><small>Mã PIN chặn người khác mở ứng dụng, không mã hóa tệp trên máy hay trên Drive.</small></p><button onClick={changePin}>{pin ? 'Tắt mã PIN' : 'Đặt mã PIN'}</button></div>
       <h3>Giao diện</h3>
       <div class="seg">{([['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']] as [Settings['theme'], string][]).map(([k, l]) => <button key={k} class={settings.theme === k ? 'on' : ''} aria-pressed={settings.theme === k} onClick={() => setSettings({ theme: k })}>{l}</button>)}</div>
-      <p style={{ marginTop: '24px' }}><small>PM Scan 1.0.0. Dữ liệu trên máy: {used || 'không rõ'}</small></p>
+      <p style={{ marginTop: '24px' }}><small>Hiếu Scan 1.0.1. Dữ liệu trên máy: {used || 'không rõ'}</small></p>
     </main>
   </div>
 }

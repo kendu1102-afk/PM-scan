@@ -1,4 +1,4 @@
-# PM Scan
+# Hiếu Scan
 
 Ứng dụng quét tài liệu cho điện thoại, lưu và đồng bộ qua Google Drive của chính người dùng. Không có máy chủ riêng.
 

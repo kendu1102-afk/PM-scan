@@ -25,7 +25,7 @@ export interface SyncOpts {
   onProgress?: (msg: string) => void
 }
 
-const ROOT = 'PM Scan'
+const ROOT = 'Hiếu Scan'
 const DATA = 'Dữ liệu đồng bộ (không xóa)'
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').trim() || 'Không tên'
 const alive = (r: Rec) => !r.deletedAt && !r.purged

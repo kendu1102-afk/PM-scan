@@ -1,4 +1,4 @@
-# Kế hoạch PM Scan
+# Kế hoạch Hiếu Scan
 
 ## 1. Quyết định chính
 
@@ -18,7 +18,7 @@
 4. Một máy xóa, một máy sửa: giữ bản sửa.
 5. Đăng nhập tài khoản Google khác: dừng lại hỏi, không trộn dữ liệu.
 
-Trên Drive có thư mục `PM Scan`:
+Trên Drive có thư mục `Hiếu Scan`:
 
 - Các tệp PDF xếp theo đúng thư mục trong ứng dụng, mở được trực tiếp từ Drive. Đây là bản xuất một chiều: sửa PDF trên Drive không làm đổi hồ sơ trong ứng dụng.
 - `Dữ liệu đồng bộ (không xóa)`: ảnh gốc và thông tin để các máy đồng bộ với nhau.

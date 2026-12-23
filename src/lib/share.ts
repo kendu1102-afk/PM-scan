@@ -32,13 +32,13 @@ export async function saveToDevice(files: OutFile[]): Promise<string> {
   if (!isNative) { download(files); return 'Đã tải xuống' }
   for (const f of files) {
     const dot = f.name.lastIndexOf('.')
-    let path = `PM Scan/${f.name}`
+    let path = `Hiếu Scan/${f.name}`
     // Không đè lên tệp đã lưu trước đó
     for (let i = 2; await Filesystem.stat({ path, directory: Directory.Documents }).then(() => true, () => false); i++)
-      path = `PM Scan/${f.name.slice(0, dot)} (${i})${f.name.slice(dot)}`
+      path = `Hiếu Scan/${f.name.slice(0, dot)} (${i})${f.name.slice(dot)}`
     await write(path, f.blob, Directory.Documents)
   }
-  return 'Đã lưu vào Documents/PM Scan'
+  return 'Đã lưu vào Documents/Hiếu Scan'
 }
 
 export async function shareFiles(files: OutFile[]): Promise<string | void> {

@@ -28,7 +28,7 @@ export async function pageJpeg(store: Store, p: Page, q: PdfOpts['quality'], wat
 export async function buildPdf(store: Store, title: string, pages: Page[], o: PdfOpts, onPage?: (i: number) => void): Promise<Blob> {
   const L = await import('@cantoo/pdf-lib')
   const pdf = await L.PDFDocument.create()
-  pdf.setTitle(title); pdf.setCreator('PM Scan'); pdf.setProducer('PM Scan')
+  pdf.setTitle(title); pdf.setCreator('Hiếu Scan'); pdf.setProducer('Hiếu Scan')
   let font: import('@cantoo/pdf-lib').PDFFont | undefined
   if (pages.some(p => p.words?.length)) {
     pdf.registerFontkit((await import('@pdf-lib/fontkit')).default as any)

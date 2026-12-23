@@ -104,7 +104,7 @@ export function Library({ folderId, trash }: { folderId: string | null; trash: b
   return <div class="screen">
     <header class="bar">
       {picked ? <IconBtn n="close" label="Bỏ chọn" onClick={() => setPicked(null)} /> : (folderId || trash) && <IconBtn n="back" label="Quay lại" onClick={back} />}
-      <h1>{picked ? `Đã chọn ${picked.length}` : trash ? 'Thùng rác' : folder?.name ?? 'PM Scan'}</h1>
+      <h1>{picked ? `Đã chọn ${picked.length}` : trash ? 'Thùng rác' : folder?.name ?? 'Hiếu Scan'}</h1>
       {picked ? <IconBtn n="more" label="Thao tác" disabled={!picked.length} onClick={pickedMenu} />
         : !trash && <>
           <IconBtn n="sync" label={syncLabel} on={syncState.status === 'busy' || syncState.status === 'login'} onClick={() => (syncState.status === 'off' ? go('/settings') : runSync(true))} />

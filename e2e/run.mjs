@@ -136,7 +136,7 @@ try {
   await step('đăng nhập và đẩy lên Drive', async () => {
     await login(A)
     const names = [...drive.files.values()].map(f => f.name)
-    assert.ok(names.includes('Nghiệm thu Km10.pdf') && names.includes('PM Scan'), names.join())
+    assert.ok(names.includes('Nghiệm thu Km10.pdf') && names.includes('Hiếu Scan'), names.join())
     await shot(A, '9-settings')
   })
   await step('máy B đăng nhập cùng tài khoản: thấy đủ, tìm theo nội dung', async () => {
