@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { Doc, Page } from '../types'
 import { copyPages, exportDoc, importFiles, runOcr } from '../actions'
 import { remapAnnots } from '../lib/geometry'
-import { back, go, settings, store, useRecs } from '../state'
+import { back, go, setSettings, settings, store, useRecs, useWatch } from '../state'
 import { busy, confirm, fail, Icon, IconBtn, menu, PageImg, prompt, toast } from '../ui'
 import { docMenu } from './Library'
 
@@ -12,9 +12,10 @@ export const turn = (p: Page): Page => {
 }
 
 let autoRunning = false
-export function DocScreen({ id }: { id: string }) {
+export function DocScreen({ id, select }: { id: string; select?: boolean }) {
+  useWatch()
   const recs = useRecs()
-  const [sel, setSel] = useState<string[] | null>(null)
+  const [sel, setSel] = useState<string[] | null>(select ? [] : null)
   useEffect(() => {
     if (!settings.autoOcr || autoRunning) return
     autoRunning = true
@@ -54,30 +55,45 @@ export function DocScreen({ id }: { id: string }) {
     else if (v) await importFiles(v, null, id).catch(fail)
   }
   const text = async () => { if (await busy('Đang chuẩn bị nhận dạng chữ…', say => runOcr(id, say))) go(`/doc/${id}/text`) }
+  /** Trang đang nhìn thấy nhiều nhất phía trên, để Sửa và Ký tên mở đúng trang. */
+  const open = (tool = '') => {
+    const body = document.querySelector('.body')!.getBoundingClientRect()
+    const i = [...document.querySelectorAll('.page')].findIndex(el => el.getBoundingClientRect().bottom > body.top + body.height / 3)
+    go(`/doc/${id}/p/${d.pages[Math.max(0, i)].id}${tool}`)
+  }
+  const big = !sel && !settings.docGrid
   return <div class="screen">
     <header class="bar">
       {sel ? <IconBtn n="close" label="Bỏ chọn" onClick={() => setSel(null)} /> : <IconBtn n="back" label="Quay lại" onClick={back} />}
       <h1>{sel ? `Đã chọn ${sel.length}` : <button title="Đổi tên" onClick={async () => { const n = await prompt('Tên hồ sơ', d.name); if (n) await store.updateDoc(id, x => ({ ...x, name: n })) }}>{d.name}</button>}</h1>
-      {!sel && <><IconBtn n="star" label="Đánh dấu sao" on={d.starred} onClick={() => store.updateDoc(id, x => ({ ...x, starred: !x.starred }))} /><IconBtn n="more" label="Thêm" onClick={() => docMenu(d).catch(fail)} /></>}
+      {!sel && <>
+        <IconBtn n="check" label="Chọn trang" disabled={!d.pages.length} onClick={() => setSel([])} />
+        <IconBtn n={settings.docGrid ? 'list' : 'grid'} label={settings.docGrid ? 'Xem trang lớn' : 'Xem dạng lưới'} onClick={() => setSettings({ docGrid: !settings.docGrid })} />
+        <IconBtn n="more" label="Thêm" onClick={() => docMenu(d).catch(fail)} />
+      </>}
     </header>
     <main class="body">
-      <div class="pages">{d.pages.map((p, i) => <button key={p.id} class={`page${sel?.includes(p.id) ? ' sel' : ''}`} onClick={() => (sel ? setSel(sel.includes(p.id) ? sel.filter(x => x !== p.id) : [...sel, p.id]) : go(`/doc/${id}/p/${p.id}`))}>
-        <PageImg page={p} alt={`Trang ${i + 1}`} /><small>{i + 1}</small>{sel && <span class="tick">{sel.includes(p.id) && <Icon n="check" />}</span>}
-      </button>)}</div>
+      <div class={`pages${big ? ' big' : ''}`}>{d.pages.map((p, i) => <button key={p.id} class={`page${sel?.includes(p.id) ? ' sel' : ''}`} onClick={() => (sel ? setSel(sel.includes(p.id) ? sel.filter(x => x !== p.id) : [...sel, p.id]) : go(`/doc/${id}/p/${p.id}`))}>
+        <PageImg page={p} full={big} alt={`Trang ${i + 1}`} /><small>{i + 1}/{d.pages.length}</small>{sel && <span class="tick">{sel.includes(p.id) && <Icon n="check" />}</span>}
+      </button>)}
+        {!sel && d.pages.length > 0 && <button class="addpage" onClick={add}><Icon n="camera" />Thêm trang mới</button>}
+      </div>
       {!d.pages.length && <div class="empty"><b>Chưa có trang nào</b>Bấm Thêm trang để chụp hoặc nhập tệp.</div>}
     </main>
     {sel ? <nav class="dock">
       <button disabled={!sel.length} onClick={() => shift(-1)}><Icon n="left" />Lên trước</button>
       <button disabled={!sel.length} onClick={() => shift(1)}><Icon n="right" />Ra sau</button>
       <button disabled={!sel.length} onClick={() => edit(ps => ps.map(p => (sel.includes(p.id) ? turn(p) : p)))}><Icon n="rotate" />Xoay</button>
-      <button disabled={!sel.length} onClick={() => exportDoc(d, sel)}><Icon n="share" />Xuất</button>
+      <button disabled={!sel.length} onClick={() => exportDoc(d, sel)}><Icon n="share" />Chia sẻ</button>
       <button disabled={!sel.length} class="danger" onClick={async () => { if (await confirm('Xóa trang?', `${sel.length} trang sẽ bị xóa khỏi hồ sơ, không khôi phục được.`, 'Xóa')) { await edit(ps => ps.filter(p => !sel.includes(p.id))); setSel(null) } }}><Icon n="trash" />Xóa</button>
       <button onClick={() => selMenu().catch(fail)}><Icon n="more" />Thêm</button>
     </nav> : <nav class="dock">
-      <button onClick={add}><Icon n="plus" />Thêm trang</button>
-      <button disabled={!d.pages.length} onClick={() => setSel([])}><Icon n="check" />Chọn trang</button>
+      <button onClick={add}><Icon n="plus" />Thêm</button>
+      <button disabled={!d.pages.length} onClick={() => open()}><Icon n="crop" />Sửa</button>
+      <button disabled={!d.pages.length} onClick={() => exportDoc(d)}><Icon n="share" />Chia sẻ</button>
+      <button disabled={!d.pages.length} onClick={() => exportDoc(d, undefined, 'docx')}><Icon n="word" />Thành Word</button>
       <button disabled={!d.pages.length} onClick={text}><Icon n="text" />Lấy chữ</button>
-      <button disabled={!d.pages.length} onClick={() => exportDoc(d)}><Icon n="share" />Xuất</button>
+      <button disabled={!d.pages.length} onClick={() => open('/sign')}><Icon n="sign" />Ký tên</button>
     </nav>}
   </div>
 }

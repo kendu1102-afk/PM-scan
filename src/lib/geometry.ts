@@ -75,7 +75,7 @@ export function remapAnnots(from: Page, to: Page): Annot[] {
   }
   return from.annots.map((a): Annot => {
     if (a.type === 'box') return { ...a, pts: a.pts.map(map) }
-    if (a.type === 'pen') return { ...a, pts: a.pts.map(map), size: a.size * local(a.pts[0]).scale }
+    if (a.type === 'pen' || a.type === 'erase') return { ...a, pts: a.pts.map(map), size: a.size * local(a.pts[0]).scale }
     const l = local(a.at)
     return a.type === 'text'
       ? { ...a, at: l.at, size: a.size * l.scale, angle: a.angle + l.turn }

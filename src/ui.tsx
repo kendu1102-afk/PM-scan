@@ -11,6 +11,8 @@ const P = {
   gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5M8 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', text: 'M5 6V4h14v2M12 4v16M9 20h6', crop: 'M7 3v14h14M3 7h14v14', filter: 'M12 4a8 8 0 100 16zM12 4a8 8 0 010 16', rotate: 'M19 12a7 7 0 11-2-5l2 2M19 4v5h-5',
   pen: 'M4 20l1-5L16 4l4 4L9 19z', left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', flash: 'M13 3L6 13h5l-1 8 7-10h-5z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', list: 'M4 6h16M4 12h16M4 18h16',
+  home: 'M4 11l8-7 8 7M6 10v10h12V10', card: 'M3 6h18v12H3zM7 10h4v4H7zM14 10h4M14 14h4', book: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2', word: 'M6 3h8l4 4v14H6zM9 12l1.5 6 1.5-4 1.5 4 1.5-6', sign: 'M4 17c3-1 5-9 7-9s0 8 2 8 3-4 4-4 1 2 3 2M4 21h16', eraser: 'M8 20L3 15l10-10 7 7-8 8zM8 10l7 7M12 20h8',
   tag: 'M4 4h8l8 8-8 8-8-8zM8 8v.01', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4', copy: 'M8 8h11v12H8zM5 16V4h11', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',
 }
 export const Icon = ({ n, fill }: { n: keyof typeof P; fill?: boolean }) => (
@@ -18,6 +20,11 @@ export const Icon = ({ n, fill }: { n: keyof typeof P; fill?: boolean }) => (
 )
 export const IconBtn = ({ n, label, onClick, on, disabled }: { n: keyof typeof P; label: string; onClick: (e: MouseEvent) => void; on?: boolean; disabled?: boolean }) => (
   <button class={`ib${on ? ' on' : ''}`} aria-label={label} title={label} onClick={onClick as any} disabled={disabled}><Icon n={n} fill={on && n === 'star'} /></button>
+)
+
+const TABS = [['', 'home', 'Trang chủ'], ['files', 'folder', 'Tệp'], ['tools', 'grid', 'Công cụ'], ['settings', 'gear', 'Cài đặt']] as const
+export const Tabs = ({ on }: { on: (typeof TABS)[number][0] }) => (
+  <nav class="dock tabs" aria-label="Điều hướng">{TABS.map(([k, n, l]) => <button key={k} class={k === on ? 'cur' : ''} aria-current={k === on ? 'page' : undefined} onClick={() => k !== on && location.replace(`#/${k}`)}><Icon n={n} />{l}</button>)}</nav>
 )
 
 // ---- Hộp thoại gọi bằng hàm ----

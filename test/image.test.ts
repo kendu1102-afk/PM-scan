@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { beforeAll, expect, test } from 'vitest'
-import { detect, render, type Raw } from '../src/lib/cvops'
+import { detect, erase, render, type Raw } from '../src/lib/cvops'
 import { flatSize, FULL_QUAD, pageSize, remapAnnots, splitBook, validQuad } from '../src/lib/geometry'
 import type { Page, Pt, Quad } from '../src/types'
 
@@ -87,4 +87,29 @@ test('tách sách và kiểm tra khung cắt', () => {
   const [l, r] = splitBook(FULL_QUAD)
   expect(l[1]).toEqual([0.5, 0]); expect(r[0]).toEqual([0.5, 0]); expect(validQuad(l)).toBe(true)
   expect(validQuad([[0, 0], [1, 1], [1, 0], [0, 1]])).toBe(false)
+})
+
+test('xóa vết: chấm đen được lấp theo nền giấy, chỗ không tô giữ nguyên', () => {
+  const W = 100, H = 100, data = new Uint8ClampedArray(W * H * 4).fill(230), mask = new Uint8ClampedArray(W * H * 4)
+  const px = (a: Uint8ClampedArray, x: number, y: number, v: number) => a.set([v, v, v, 255], (y * W + x) * 4)
+  for (let i = 3; i < data.length; i += 4) { data[i] = 255; mask[i] = 255 }
+  for (let y = 45; y < 55; y++) for (let x = 45; x < 55; x++) px(data, x, y, 0)
+  px(data, 5, 5, 0)
+  for (let y = 42; y < 58; y++) for (let x = 42; x < 58; x++) px(mask, x, y, 255)
+  const out = erase(cv, { data, width: W, height: H }, { data: mask, width: W, height: H })
+  expect(out.data[(50 * W + 50) * 4]).toBeGreaterThan(215)
+  expect(out.data[(5 * W + 5) * 4]).toBe(0)
+})
+
+test('lọc đảo ngược cho nền tối, tiết kiệm mực cho chữ nhạt hơn đen trắng', () => {
+  const W = 200, H = 200, data = new Uint8ClampedArray(W * H * 4).fill(235)
+  for (let y = 98; y < 102; y++) for (let x = 40; x < 160; x++) data.set([20, 20, 20, 255], (y * W + x) * 4)
+  const run = (filter: 'eco' | 'invert') => render(cv, { data: data.slice(), width: W, height: H }, { quad: FULL_QUAD, rot: 0, filter, bright: 0, contrast: 0, outW: W, outH: H }).data
+  const paper = (20 * W + 20) * 4, ink = (100 * W + 100) * 4
+  const inv = run('invert'), eco = run('eco')
+  expect(inv[paper]).toBeLessThan(40)
+  expect(inv[ink]).toBeGreaterThan(215)
+  expect(eco[paper]).toBeGreaterThan(215)
+  expect(eco[ink]).toBeGreaterThan(70)
+  expect(eco[ink]).toBeLessThan(160)
 })

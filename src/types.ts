@@ -1,11 +1,12 @@
 export type Pt = [number, number]
 export type Quad = [Pt, Pt, Pt, Pt] // trên-trái, trên-phải, dưới-phải, dưới-trái; tọa độ 0..1 trên ảnh gốc
-export type Filter = 'original' | 'magic' | 'light' | 'gray' | 'bw'
+export type Filter = 'original' | 'magic' | 'light' | 'gray' | 'bw' | 'eco' | 'invert'
 
 /** Tọa độ 0..1 trên trang đã nắn; kích thước tính theo cạnh dài nên không đổi khi xoay. */
 export type Annot =
   | { type: 'pen'; color: string; size: number; alpha: number; pts: Pt[] }
   | { type: 'box'; color: string; pts: Pt[] } // che trắng / bôi đen, 4 góc
+  | { type: 'erase'; size: number; pts: Pt[] } // tô lên vết bẩn, ngón tay để xóa
   | { type: 'text'; at: Pt; text: string; color: string; size: number; angle: number }
   | { type: 'image'; at: Pt; blob: string; w: number; ratio: number; angle: number }
 

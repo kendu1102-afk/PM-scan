@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { scanDocument } from 'scanic'
-import { detect, render, type Raw, type RenderOpts } from './cvops'
+import { detect, erase, render, type Raw, type RenderOpts } from './cvops'
 import { validQuad } from './geometry'
 import { refineQuad } from './refine'
 import type { Quad } from '../types'
@@ -36,12 +36,13 @@ async function findPage(url: string, img: Raw): Promise<Quad | null> {
   return validQuad(fine) ? fine : validQuad(quad) ? quad : null
 }
 
-self.onmessage = async (e: MessageEvent<{ id: number; url: string; img?: Raw; opts?: RenderOpts; live?: boolean }>) => {
-  const { id, url, img, opts, live } = e.data
+self.onmessage = async (e: MessageEvent<{ id: number; url: string; img?: Raw; opts?: RenderOpts; mask?: Raw; live?: boolean }>) => {
+  const { id, url, img, opts, mask, live } = e.data
   try {
     const opencv = () => (ready ??= load(url).catch(err => { ready = undefined; throw err }))
     let out: Raw | Quad | null = null
     if (!img) await Promise.all([opencv(), model(url)])
+    else if (mask) out = erase((await opencv()).cv, img, mask)
     else if (opts) out = render((await opencv()).cv, img, opts)
     else {
       let failed = false
