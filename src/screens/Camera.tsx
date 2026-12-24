@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Page, Quad } from '../types'
 import { composeCard, detectQuad, draw, ctx2d, makePage, warmUp } from '../lib/imaging'
 import { splitBook } from '../lib/geometry'
+import { Tracker } from '../lib/track'
 import { uid } from '../lib/db'
 import { back, go, setSettings, settings, stampName, store, useWatch } from '../state'
 import { pickFiles } from '../actions'
@@ -86,7 +87,8 @@ export function Camera({ folderId, docId }: { folderId: string | null; docId?: s
 
   // Dò mép giấy liên tục, tự chụp khi giữ yên, hoặc đọc mã QR
   useEffect(() => {
-    let live = true, still = 0, last: Quad | null = null, cool = 0
+    let live = true, cool = false, shotAt: Quad | null = null
+    const tracker = new Tracker()
     const loop = async () => {
       const v = video.current
       if (live && v?.videoWidth && document.visibilityState === 'visible' && !shooting.current) {
@@ -97,18 +99,17 @@ export function Camera({ folderId, docId }: { folderId: string | null; docId?: s
             const hit = (await import('jsqr')).default(d.data, d.width, d.height)
             if (hit?.data && live) { navigator.vibrate?.(30); await showCode(hit.data) }
           } else {
-            const q = await detectQuad(v)
+            const found = await detectQuad(v, true)
             if (!live) return
+            const q = tracker.push(found)
             setQuad(q)
-            const moved = q && last ? Math.max(...q.map((p, i) => Math.hypot(p[0] - last![i][0], p[1] - last![i][1]))) : 1
-            still = moved < 0.012 ? still + 1 : 0
-            if (moved > 0.08) cool = 0 // đã lật sang trang khác
-            last = q
-            if (settings.autoShot && still >= 5 && !cool) { cool = 1; still = 0; await shoot() }
+            // Đã chụp trang này thì đợi lật trang (khung đổi hẳn hoặc mất) mới chụp tiếp
+            if (cool && (!q || q.some((p, i) => Math.hypot(p[0] - shotAt![i][0], p[1] - shotAt![i][1]) > 0.08))) cool = false
+            if (settings.autoShot && q && tracker.still >= 6 && !cool) { cool = true; shotAt = q; tracker.still = 0; await shoot() }
           }
         } catch { /* khung hình lỗi, thử khung sau */ }
       }
-      if (live) setTimeout(loop, 120)
+      if (live) setTimeout(loop, 60)
     }
     setQuad(null)
     loop()

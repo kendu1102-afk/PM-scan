@@ -9,7 +9,7 @@ const url = new URL('opencv/opencv.js', document.baseURI).href
 let worker: Worker | undefined
 let seq = 0
 const waiting = new Map<number, { ok: (v: any) => void; fail: (e: Error) => void }>()
-function call(img?: Raw, opts?: RenderOpts): Promise<any> {
+function call(img?: Raw, opts?: RenderOpts, live?: boolean): Promise<any> {
   if (!worker) {
     worker = new Worker(new URL('./cv.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = e => {
@@ -27,7 +27,7 @@ function call(img?: Raw, opts?: RenderOpts): Promise<any> {
   return new Promise((ok, fail) => {
     const id = ++seq
     waiting.set(id, { ok, fail })
-    worker!.postMessage({ id, url, img, opts }, img ? [img.data.buffer] : [])
+    worker!.postMessage({ id, url, img, opts, live }, img ? [img.data.buffer] : [])
   })
 }
 export const warmUp = () => { call().catch(() => {}) }
@@ -59,7 +59,8 @@ const raw = (c: HTMLCanvasElement): Raw => {
   return { data: d.data as Uint8ClampedArray, width: d.width, height: d.height }
 }
 
-export const detectQuad = async (src: Blob | HTMLVideoElement | HTMLCanvasElement): Promise<Quad | null> => call(raw(await draw(src, 640)))
+export const detectQuad = async (src: Blob | HTMLVideoElement | HTMLCanvasElement, live = false): Promise<Quad | null> =>
+  call(raw(await draw(src, live ? 640 : 1000)), undefined, live)
 
 /** Lưu ảnh gốc và tạo trang mới, tự dò mép giấy. */
 export async function makePage(store: Store, src: Blob | HTMLVideoElement | HTMLCanvasElement, o: { crop?: boolean; filter?: Page['filter'] } = {}): Promise<Page> {

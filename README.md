@@ -14,6 +14,7 @@ Cần Node 24, JDK 21, Android SDK.
 | `npm ci` | Cài thư viện |
 | `npm run assets && npm run dev` | Chạy thử trên trình duyệt |
 | `npm test` | Kiểm thử đồng bộ, xử lý ảnh, dựng bảng |
+| `node e2e/detect.mjs` | So độ chính xác dò mép trên các cảnh khó (cần Playwright) |
 | `npm run build && npm run e2e` | Chạy thử toàn bộ luồng trong Chromium, hai thiết bị (cần Playwright) |
 | `npx cap sync android && cd android && ./gradlew assembleRelease` | Tạo APK (cần `android/keystore.properties`) |
 

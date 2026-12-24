@@ -6,7 +6,7 @@
 |---|---|---|
 | Nền tảng | Một mã nguồn web (TypeScript, Preact), đóng gói APK bằng Capacitor | Android cài APK; iPhone và máy tính dùng bản web, cùng dữ liệu |
 | Nơi lưu | Google Drive của người dùng, quyền `drive.file` | Ứng dụng chỉ thấy tệp do nó tạo, không đọc được tệp khác trong Drive |
-| Xử lý ảnh | OpenCV chạy trên máy | Không gửi hồ sơ qua máy chủ thứ ba, dùng được khi mất mạng |
+| Xử lý ảnh | Mô hình AI DocCornerNet (scanic, MIT) tìm 4 góc; OpenCV nắn phẳng và lọc; đều chạy trên máy | Không gửi hồ sơ qua máy chủ thứ ba, dùng được khi mất mạng |
 | Nhận dạng chữ | Tesseract tiếng Việt + Anh, cài kèm ứng dụng | Như trên |
 | Sửa trang | Chỉ lưu thông số cắt, màu, ghi chú; ảnh gốc giữ nguyên | Luôn quay lại được ảnh gốc khi cần đối chiếu |
 

@@ -13,3 +13,5 @@ for (const v of ['relaxedsimd-lstm', 'simd-lstm', 'lstm'])
 // Giải nén sẵn: công cụ đóng gói Android tự bỏ đuôi .gz làm sai đường dẫn.
 for (const l of ['vie', 'eng'])
   writeFileSync(`public/tess/${l}.traineddata`, gunzipSync(readFileSync(`${nm}/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`)))
+mkdirSync('public/ml', { recursive: true })
+cpSync(`${nm}/scanic-ml/dist/doccornernet_lean.bin`, 'public/ml/doccornernet_lean.bin')

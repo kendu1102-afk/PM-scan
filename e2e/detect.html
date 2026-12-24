@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><base href="/"><script type="module">
+import { detect } from '../src/lib/cvops'
+import { detectQuad } from '../src/lib/imaging'
+window.run = async (url, live) => {
+  if (!window.cv?.Mat) {
+    await new Promise(ok => { const s = document.createElement('script'); s.src = '/opencv/opencv.js'; s.onload = ok; document.head.append(s) })
+    if (window.cv.then) window.cv = await window.cv
+    if (!window.cv.Mat) await new Promise(f => (window.cv.onRuntimeInitialized = f))
+  }
+  const bmp = await createImageBitmap(await (await fetch(url)).blob())
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height
+  c.getContext('2d').drawImage(bmp, 0, 0)
+  const s = document.createElement('canvas'), k = 640 / Math.max(c.width, c.height)
+  s.width = c.width * k; s.height = c.height * k
+  const g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, s.width, s.height)
+  const old = detect({ ...window.cv, then: undefined, __proto__: window.cv }, g.getImageData(0, 0, s.width, s.height))
+  const t = performance.now()
+  const now = await detectQuad(c, live)
+  return { old, now, ms: performance.now() - t }
+}
+window.ready = true
+</script>
