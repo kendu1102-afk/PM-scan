@@ -43,6 +43,7 @@ export function SettingsScreen() {
       <h3>Giao diện</h3>
       <div class="seg">{([['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']] as [Settings['theme'], string][]).map(([k, l]) => <button key={k} class={settings.theme === k ? 'on' : ''} aria-pressed={settings.theme === k} onClick={() => setSettings({ theme: k })}>{l}</button>)}</div>
       <p style={{ marginTop: '24px' }}><small>Hiếu Scan 1.0.2. Dữ liệu trên máy: {used || 'không rõ'}</small></p>
+      <p><small><a href="https://kendu1102-afk.github.io/PM-scan/privacy.html" target="_blank" rel="noopener">Chính sách quyền riêng tư</a></small></p>
     </main>
     <Tabs on="settings" />
   </div>
