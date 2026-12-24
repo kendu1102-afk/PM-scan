@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { clientId, isNative } from '../lib/auth'
 import { hasPin, setPin } from '../lib/lock'
 import { back, logout, runSync, setSettings, settings, store, syncState, useWatch, type Settings } from '../state'
-import { IconBtn, prompt, toast } from '../ui'
+import { IconBtn, prompt, Tabs, toast } from '../ui'
 
 export function SettingsScreen() {
   useWatch()
@@ -44,5 +44,6 @@ export function SettingsScreen() {
       <div class="seg">{([['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']] as [Settings['theme'], string][]).map(([k, l]) => <button key={k} class={settings.theme === k ? 'on' : ''} aria-pressed={settings.theme === k} onClick={() => setSettings({ theme: k })}>{l}</button>)}</div>
       <p style={{ marginTop: '24px' }}><small>Hiếu Scan 1.0.1. Dữ liệu trên máy: {used || 'không rõ'}</small></p>
     </main>
+    <Tabs on="settings" />
   </div>
 }

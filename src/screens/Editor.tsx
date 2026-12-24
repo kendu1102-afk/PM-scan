@@ -31,11 +31,13 @@ function useFit(ratio: number, zoom = 1) {
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 const at = (e: PointerEvent, el: Element): Pt => { const r = el.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)] }
 
-export function Editor({ docId, pageId }: { docId: string; pageId: string }) {
+export function Editor({ docId, pageId, start: from }: { docId: string; pageId: string; start?: string }) {
   const doc = useRecs()?.find(r => r.id === docId) as Doc | undefined
   const page = doc?.pages.find(p => p.id === pageId)
   const [tab, setTab] = useState<Tab>('view')
   const [draft, setDraft] = useState<Page | null>(null)
+  // Mở thẳng vào ký tên hoặc xóa vết từ Công cụ, máy ảnh
+  useEffect(() => { if (page && (from === 'sign' || from === 'erase')) { setDraft(page); setTab('draw') } }, [!!page])
   if (!doc || !page) return null
   const i = doc.pages.indexOf(page), jump = (n: number) => go(`/doc/${docId}/p/${doc.pages[n].id}`, true)
   const start = (t: Tab) => { setDraft(page); setTab(t) }
@@ -43,8 +45,8 @@ export function Editor({ docId, pageId }: { docId: string; pageId: string }) {
   const save = async () => {
     if (tab === 'crop') {
       if (!validQuad(draft!.quad)) return toast('Khung cắt bị chéo hoặc quá nhỏ, kéo lại các góc')
-      if (JSON.stringify(draft!.quad) !== JSON.stringify(page.quad))
-        await store.updatePage(docId, pageId, p => { const n = { ...p, quad: draft!.quad, text: undefined, words: undefined }; return { ...n, annots: remapAnnots(p, n) } })
+      if (JSON.stringify(draft!.quad) !== JSON.stringify(page.quad) || draft!.rot !== page.rot)
+        await store.updatePage(docId, pageId, p => { const n = { ...p, quad: draft!.quad, rot: draft!.rot, text: undefined, words: undefined }; return { ...n, annots: remapAnnots(p, n) } })
     } else if (tab === 'filter') await store.updatePage(docId, pageId, p => ({ ...p, filter: draft!.filter, bright: draft!.bright, contrast: draft!.contrast }))
     else {
       // Vùng che thay đổi thì bỏ chữ đã nhận dạng, kẻo chữ bị che vẫn nằm ẩn trong PDF
@@ -58,12 +60,9 @@ export function Editor({ docId, pageId }: { docId: string; pageId: string }) {
     await store.updateDoc(docId, d => ({ ...d, pages: d.pages.map(p => ({ ...p, filter: draft!.filter, bright: draft!.bright, contrast: draft!.contrast })) }))
     toast(`Đã áp dụng cho ${doc.pages.length} trang`); stop()
   }
-  return <div class="screen">
-    <header class="bar">
-      {tab === 'view' ? <><IconBtn n="back" label="Quay lại" onClick={back} /><h1>Trang {i + 1}/{doc.pages.length}</h1>
-        <IconBtn n="left" label="Trang trước" disabled={!i} onClick={() => jump(i - 1)} /><IconBtn n="right" label="Trang sau" disabled={i === doc.pages.length - 1} onClick={() => jump(i + 1)} /></>
-        : <><IconBtn n="close" label="Bỏ thay đổi" onClick={stop} /><h1>{{ crop: 'Cắt', filter: 'Màu', draw: 'Ghi chú' }[tab]}</h1><button class="main" onClick={() => save().catch(fail)}>Lưu</button></>}
-    </header>
+  return <div class={`screen${tab === 'view' ? '' : ' editing'}`}>
+    {tab === 'view' && <header class="bar"><IconBtn n="back" label="Quay lại" onClick={back} /><h1>Trang {i + 1}/{doc.pages.length}</h1>
+      <IconBtn n="left" label="Trang trước" disabled={!i} onClick={() => jump(i - 1)} /><IconBtn n="right" label="Trang sau" disabled={i === doc.pages.length - 1} onClick={() => jump(i + 1)} /></header>}
     {tab === 'view' && <><Viewer page={page} />
       <nav class="dock">
         <button onClick={() => start('crop')}><Icon n="crop" />Cắt</button>
@@ -71,9 +70,12 @@ export function Editor({ docId, pageId }: { docId: string; pageId: string }) {
         <button onClick={() => start('filter')}><Icon n="filter" />Màu</button>
         <button onClick={() => start('draw')}><Icon n="pen" />Ghi chú, ký</button>
       </nav></>}
-    {tab === 'crop' && draft && <Crop page={draft} set={quad => setDraft({ ...draft, quad })} />}
+    {tab === 'crop' && draft && <Crop page={draft} set={c => setDraft({ ...draft, ...c })} />}
     {tab === 'filter' && draft && <Colors page={draft} set={c => setDraft({ ...draft, ...c })} all={doc.pages.length > 1 ? all : undefined} />}
-    {tab === 'draw' && draft && <Draw page={draft} set={annots => setDraft({ ...draft, annots })} />}
+    {tab === 'draw' && draft && <Draw page={draft} set={annots => setDraft({ ...draft, annots })} from={from} />}
+    {tab !== 'view' && <div class="confirm">
+      <IconBtn n="close" label="Bỏ thay đổi" onClick={stop} /><h1>{{ crop: 'Cắt', filter: 'Bộ lọc', draw: 'Ghi chú' }[tab]}</h1><IconBtn n="check" label="Lưu" onClick={() => save().catch(fail)} />
+    </div>}
   </div>
 }
 
@@ -94,14 +96,21 @@ function Viewer({ page }: { page: Page }) {
   </div>
 }
 
-function Crop({ page, set }: { page: Page; set: (q: Quad) => void }) {
-  const [ref, box] = useFit(page.w / page.h)
+/** Đổi điểm trên màn hình sang điểm trên ảnh gốc (chưa xoay) và ngược lại. */
+const unturn = ([x, y]: Pt, rot: number): Pt => (rot === 90 ? [y, 1 - x] : rot === 180 ? [1 - x, 1 - y] : rot === 270 ? [1 - y, x] : [x, y])
+const turned = (p: Pt, rot: number) => unturn(p, (360 - rot) % 360)
+
+function Crop({ page, set }: { page: Page; set: (c: Partial<Page>) => void }) {
+  const rot = page.rot, side = rot % 180 !== 0
+  const [ref, box] = useFit(side ? page.h / page.w : page.w / page.h)
+  const W = side ? box.height : box.width, H = side ? box.width : box.height // cỡ ảnh trước khi xoay
   const [blob, setBlob] = useState<Blob | null>(null), [drag, setDrag] = useState<number | null>(null)
   const area = useRef<HTMLDivElement>(null), url = useUrl(blob)
   useEffect(() => { store.getBlob(page.blob).then(b => setBlob(b ?? null)) }, [page.blob])
   const q = page.quad, mid = q.map((p, i): Pt => [(p[0] + q[(i + 1) % 4][0]) / 2, (p[1] + q[(i + 1) % 4][1]) / 2])
+  const where = (e: PointerEvent) => unturn(at(e, area.current!), rot)
   const down = (e: PointerEvent) => {
-    const [x, y] = at(e, area.current!), near = (p: Pt) => Math.hypot((p[0] - x) * box.width, (p[1] - y) * box.height)
+    const [x, y] = where(e), near = (p: Pt) => Math.hypot((p[0] - x) * W, (p[1] - y) * H)
     const pts = [...q, ...mid], best = pts.reduce((b, p, i) => (near(p) < near(pts[b]) ? i : b), 0)
     if (near(pts[best]) > 48) return
     setDrag(best)
@@ -109,29 +118,34 @@ function Crop({ page, set }: { page: Page; set: (q: Quad) => void }) {
   }
   const move = (e: PointerEvent) => {
     if (drag === null) return
-    const p = at(e, area.current!), n = q.map(x => [...x]) as Quad
+    const p = where(e), n = q.map(x => [...x]) as Quad
     if (drag < 4) n[drag] = p
     else for (const k of [drag - 4, (drag - 3) % 4]) n[k] = [clamp(n[k][0] + p[0] - mid[drag - 4][0]), clamp(n[k][1] + p[1] - mid[drag - 4][1])]
-    set(n)
+    set({ quad: n })
   }
   const f = drag === null ? null : drag < 4 ? q[drag] : mid[drag - 4], Z = 2.5
-  const pt = ([x, y]: Pt) => `${x * box.width},${y * box.height}`
+  const pt = ([x, y]: Pt) => `${x * W},${y * H}`
+  const rotate = (by: number) => set({ rot: ((rot + by) % 360) as Page['rot'] })
   return <>
     <div class="stage fixed" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
       <div class="fitbox" ref={area} style={box.css}>
-        {url && <img src={url} alt="Ảnh gốc" draggable={false} />}
-        <svg><path fill="#0007" fill-rule="evenodd" d={`M0 0H${box.width}V${box.height}H0ZM${q.map(pt).join('L')}Z`} /><polygon points={q.map(pt).join(' ')} fill="none" stroke="#f5b700" stroke-width="2.5" />
-          {mid.map(([x, y], i) => <circle key={`m${i}`} cx={x * box.width} cy={y * box.height} r="7" fill="#f5b700" />)}
-          {q.map(([x, y], i) => <circle key={i} data-corner={i} cx={x * box.width} cy={y * box.height} r="13" fill="#fff" stroke="#f5b700" stroke-width="4" />)}</svg>
+        <div class="turned" style={{ width: `${W}px`, height: `${H}px`, left: `${(box.width - W) / 2}px`, top: `${(box.height - H) / 2}px`, transform: `rotate(${rot}deg)` }}>
+          {url && <img src={url} alt="Ảnh gốc" draggable={false} />}
+          <svg><path fill="#0007" fill-rule="evenodd" d={`M0 0H${W}V${H}H0ZM${q.map(pt).join('L')}Z`} /><polygon points={q.map(pt).join(' ')} fill="none" stroke="#f5b700" stroke-width="2.5" />
+            {mid.map(([x, y], i) => <circle key={`m${i}`} cx={x * W} cy={y * H} r="9" fill="#fff" stroke="#f5b700" stroke-width="3" />)}
+            {q.map(([x, y], i) => <circle key={i} data-corner={i} cx={x * W} cy={y * H} r="13" fill="#fff" stroke="#f5b700" stroke-width="4" />)}</svg>
+        </div>
       </div>
-      {f && url && <div class="loupe" style={f[0] < 0.5 ? { right: '8px' } : { left: '8px' }}>
-        <img src={url} alt="" style={{ position: 'absolute', maxWidth: 'none', width: `${box.width * Z}px`, height: `${box.height * Z}px`, left: `${57 - f[0] * box.width * Z}px`, top: `${57 - f[1] * box.height * Z}px` }} />
+      {f && url && <div class="loupe" style={{ transform: `rotate(${rot}deg)`, ...(turned(f, rot)[0] < 0.5 ? { right: '8px' } : { left: '8px' }) }}>
+        <img src={url} alt="" style={{ position: 'absolute', maxWidth: 'none', width: `${W * Z}px`, height: `${H * Z}px`, left: `${57 - f[0] * W * Z}px`, top: `${57 - f[1] * H * Z}px` }} />
         <svg viewBox="0 0 114 114" style={{ position: 'absolute', inset: 0 }}><path d="M57 40v34M40 57h34" stroke="#f5b700" stroke-width="2" /></svg></div>}
     </div>
-    <div class="tools"><div class="seg">
-      <button onClick={async () => { const r = blob && await busy('Đang dò mép giấy…', () => detectQuad(blob)); r ? set(r) : toast('Không thấy rõ mép giấy, hãy kéo tay') }}>Dò mép tự động</button>
-      <button onClick={() => set(FULL_QUAD)}>Lấy cả ảnh</button>
-    </div></div>
+    <nav class="dock">
+      <button onClick={() => rotate(270)}><Icon n="undo" />Xoay trái</button>
+      <button onClick={() => rotate(90)}><Icon n="rotate" />Xoay phải</button>
+      <button onClick={async () => { const r = blob && await busy('Đang dò mép giấy…', () => detectQuad(blob)); r ? set({ quad: r }) : toast('Không thấy rõ mép giấy, hãy kéo tay') }}><Icon n="crop" />Tự động cắt</button>
+      <button onClick={() => set({ quad: FULL_QUAD })}><Icon n="grid" />Cả ảnh</button>
+    </nav>
   </>
 }
 
@@ -153,6 +167,21 @@ function usePreview(page: Page, annots: boolean) {
   return ref
 }
 
+/** Ô xem trước nhỏ của từng bộ lọc. */
+function FilterThumb({ page, filter }: { page: Page; filter: Filter }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let live = true
+    renderPage(store, { ...page, filter, bright: 0, contrast: 0 }, 180, false).then(c => {
+      if (!live || !ref.current) return
+      ref.current.width = c.width; ref.current.height = c.height
+      ctx2d(ref.current).drawImage(c, 0, 0)
+    }).catch(e => console.error(e))
+    return () => { live = false }
+  }, [page.blob, filter])
+  return <canvas ref={ref} aria-hidden="true" />
+}
+
 function Colors({ page, set, all }: { page: Page; set: (c: Partial<Page>) => void; all?: () => void }) {
   const [w, h] = pageSize(page), [ref, box] = useFit(w / h)
   const [before, setBefore] = useState(false)
@@ -160,7 +189,7 @@ function Colors({ page, set, all }: { page: Page; set: (c: Partial<Page>) => voi
   return <>
     <div class="stage fixed" ref={ref}><div class="fitbox" style={box.css}><canvas ref={cv} /></div></div>
     <div class="tools">
-      <div class="scroll">{FILTERS.map(([k, l]) => <button key={k} class={page.filter === k ? 'on' : ''} aria-pressed={page.filter === k} onClick={() => set({ filter: k })}>{l}</button>)}</div>
+      <div class="scroll filters">{FILTERS.map(([k, l]) => <button key={k} class={page.filter === k ? 'on' : ''} aria-pressed={page.filter === k} onClick={() => set({ filter: k })}><FilterThumb page={page} filter={k} /><span>{l}</span></button>)}</div>
       <Slide label="Độ sáng" v={page.bright} min={-100} max={100} on={bright => set({ bright })} />
       <Slide label="Tương phản" v={page.contrast} min={-100} max={100} on={contrast => set({ contrast })} />
       <div class="seg">
@@ -174,10 +203,10 @@ function Colors({ page, set, all }: { page: Page; set: (c: Partial<Page>) => voi
 const COLORS = ['#12389e', '#c4161c', '#111111', '#1c7a43', '#ffd400']
 type Tool = 'move' | 'pen' | 'mark' | 'hide' | 'erase'
 
-function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
+function Draw({ page, set, from }: { page: Page; set: (a: Annot[]) => void; from?: string }) {
   const [w, h] = pageSize(page), [ref, box] = useFit(w / h), base = usePreview(page, false), L = Math.max(w, h)
   const top = useRef<HTMLCanvasElement>(null), live = useRef<{ from: Pt; orig?: Pt; moved?: boolean } | null>(null)
-  const [tool, setTool] = useState<Tool>('pen'), [color, setColor] = useState(COLORS[0]), [size, setSize] = useState(4), [sel, setSel] = useState<number | null>(null)
+  const [tool, setTool] = useState<Tool>(from === 'erase' ? 'erase' : 'pen'), [color, setColor] = useState(COLORS[0]), [size, setSize] = useState(4), [sel, setSel] = useState<number | null>(null)
   const [temp, setTemp] = useState<Annot | null>(null)
   const list = page.annots, cur = sel === null ? undefined : list[sel]
 
@@ -238,6 +267,7 @@ function Draw({ page, set }: { page: Page; set: (a: Annot[]) => void }) {
   const addSign = async () => { const s = await open<Signature>(close => <SignSheet close={close} />); if (s) place({ type: 'image', at: [0.5, 0.75], blob: s.blob, w: 0.2, ratio: s.ratio, angle: 0 }) }
   const now = () => new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   const stamp = () => addText(now())
+  useEffect(() => { if (from === 'sign') addSign() }, [])
   /** Ngày giờ kèm tọa độ GPS nơi đang đứng, dùng cho ảnh hiện trường. */
   const stampGps = async () => {
     const at = await busy('Đang lấy tọa độ…', () => new Promise<GeolocationPosition>((ok, no) =>

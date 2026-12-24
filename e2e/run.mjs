@@ -42,7 +42,7 @@ const login = async p => {
 }
 const ready = async p => { await p.getByText('Tệp đã sẵn sàng').waitFor({ timeout: 20000 }); await btn(p, 'Lưu vào máy').last().click() }
 const save = async (p, kind) => {
-  await p.locator('.dock').getByRole('button', { name: 'Xuất' }).click()
+  await p.locator('.dock').getByRole('button', { name: 'Chia sẻ' }).click()
   await btn(p, kind).click()
   const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), (async () => { await btn(p, 'Lưu vào máy').first().click(); await ready(p) })()])
   const f = `${OUT}/${d.suggestedFilename()}`
@@ -60,13 +60,13 @@ try {
     await shot(A, '1-camera')
     for (let i = 0; i < 2; i++) { await btn(A, 'Chụp').click(); await btn(A, `Xong (${i + 1})`).waitFor({ timeout: 20000 }) }
     await btn(A, 'Xong (2)').click()
-    await A.locator('.page img').nth(1).waitFor({ timeout: 20000 })
+    await A.locator('.page').nth(1).scrollIntoViewIfNeeded(); await A.locator('.page img').nth(1).waitFor({ timeout: 20000 })
     docUrl = A.url()
   })
   await step('nhập ảnh, tự cắt', async () => {
-    const [fc] = await Promise.all([A.waitForEvent('filechooser'), (async () => { await btn(A, 'Thêm trang').click(); await btn(A, 'Ảnh trong máy').click() })()])
+    const [fc] = await Promise.all([A.waitForEvent('filechooser'), (async () => { await btn(A, 'Thêm').last().click(); await btn(A, 'Ảnh trong máy').click() })()])
     await fc.setFiles(`${OUT}/photo.jpg`)
-    await A.locator('.page img').nth(2).waitFor({ timeout: 20000 })
+    await A.locator('.page').nth(2).scrollIntoViewIfNeeded(); await A.locator('.page img').nth(2).waitFor({ timeout: 20000 })
     await shot(A, '2-document')
   })
   await step('giữ trang nhập, xóa 2 trang đầu', async () => {
@@ -124,15 +124,15 @@ try {
     for (const v of ['Đào nền đường', 'm3', '1250,5', '345,7']) assert.ok(cells.includes(`>${v}<`), `thiếu ô "${v}": ${cells}`)
   })
   await step('PDF có mật khẩu mở lại được', async () => {
-    await A.locator('.dock').getByRole('button', { name: 'Xuất' }).click()
+    await A.locator('.dock').getByRole('button', { name: 'Chia sẻ' }).click()
     await btn(A, 'PDF').click()
     await A.getByLabel('Mật khẩu mở tệp').fill('1234'); await A.getByLabel('Dấu chìm').fill('BẢN NHÁP')
     const [d] = await Promise.all([A.waitForEvent('download'), (async () => { await btn(A, 'Lưu vào máy').first().click(); await ready(A) })()])
     await d.saveAs(`${OUT}/locked.pdf`)
-    const [fc] = await Promise.all([A.waitForEvent('filechooser'), (async () => { await btn(A, 'Thêm trang').click(); await btn(A, 'Tệp PDF').click() })()])
+    const [fc] = await Promise.all([A.waitForEvent('filechooser'), (async () => { await btn(A, 'Thêm').last().click(); await btn(A, 'Tệp PDF').click() })()])
     await fc.setFiles(`${OUT}/locked.pdf`)
     await A.locator('.sheet input').fill('1234'); await btn(A, 'Mở').click()
-    await A.locator('.page img').nth(1).waitFor({ timeout: 20000 })
+    await A.locator('.page').nth(1).scrollIntoViewIfNeeded(); await A.locator('.page img').nth(1).waitFor({ timeout: 20000 })
   })
   await step('đăng nhập và đẩy lên Drive', async () => {
     await login(A)
@@ -145,7 +145,7 @@ try {
     await login(B); await B.goto(URL_)
     await B.getByPlaceholder('Tìm theo').fill('dao nen duong')
     await B.getByText('Nghiệm thu Km10').click()
-    await B.locator('.page img').nth(1).waitFor({ timeout: 20000 })
+    await B.locator('.page').nth(1).scrollIntoViewIfNeeded(); await B.locator('.page img').nth(1).waitFor({ timeout: 20000 })
     await shot(B, '10-device-b')
   })
   await step('B đổi tên, A nhận được', async () => {

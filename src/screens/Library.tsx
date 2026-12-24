@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import type { Doc, Folder } from '../types'
 import { copyPages, editTags, exportDoc, importFiles, isDoc, isFolder, pickFolder } from '../actions'
 import { back, go, plain, runSync, setSettings, settings, store, syncState, useRecs, useWatch } from '../state'
-import { confirm, fail, Icon, IconBtn, menu, PageImg, prompt, toast } from '../ui'
+import { confirm, fail, Icon, IconBtn, menu, PageImg, prompt, Tabs, toast } from '../ui'
 
 const day = (t: number) => new Date(t).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -39,11 +39,17 @@ async function folderMenu(f: Folder, inside: number) {
   }
 }
 
-export function Library({ folderId, trash }: { folderId: string | null; trash: boolean }) {
+const pick = (accept: string) => () => importFiles(accept, null).catch(fail)
+const SHORTCUTS = [
+  ['camera', 'Quét', () => go('/cam')], ['grid', 'Công cụ', () => go('/tools')], ['image', 'Nhập ảnh', pick('image/*')], ['file', 'Nhập PDF', pick('application/pdf')],
+  ['card', 'Thẻ ID', () => go('/cam/m/card')], ['text', 'Lấy chữ', () => go('/cam/m/text')], ['qr', 'Mã QR', () => go('/cam/m/qr')], ['list', 'Tất cả', () => go('/files')],
+] as const
+
+export function Library({ folderId, trash, home, picking }: { folderId: string | null; trash: boolean; home?: boolean; picking?: boolean }) {
   useWatch()
   const recs = useRecs()
   const [q, setQ] = useState(''), [tag, setTag] = useState('')
-  const [picked, setPicked] = useState<string[] | null>(null)
+  const [picked, setPicked] = useState<string[] | null>(picking ? [] : null)
   if (!recs) return null
   const folder = recs.find(r => r.id === folderId) as Folder | undefined
   const allDocs = recs.filter(trash ? (r): r is Doc => r.kind === 'doc' && !!r.deletedAt && !r.purged : isDoc)
@@ -55,9 +61,11 @@ export function Library({ folderId, trash }: { folderId: string | null; trash: b
   const at = (id: string | null) => (id && ids.has(id) ? id : null)
   const match = (d: Doc) => (!tag || (tag === '*' ? d.starred : d.tags.includes(tag)))
     && (!needle || plain([d.name, ...d.tags, ...d.pages.map(p => p.text ?? '')].join('\n')).includes(needle))
-  const docs = allDocs.filter(d => (trash || searching ? match(d) : at(d.folderId) === folderId))
-    .sort((a, b) => (settings.sort === 'name' ? a.name.localeCompare(b.name, 'vi', { numeric: true }) : b.updatedAt - a.updatedAt))
-  const subs = folders.filter(f => (searching ? !tag && plain(f.name).includes(needle) : at(f.parentId) === folderId)).sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }))
+  const recent = !!home && !searching && !picked
+  let docs = allDocs.filter(d => (trash || searching ? match(d) : recent || at(d.folderId) === folderId))
+    .sort((a, b) => (!recent && settings.sort === 'name' ? a.name.localeCompare(b.name, 'vi', { numeric: true }) : b.updatedAt - a.updatedAt))
+  if (recent) docs = docs.slice(0, 5)
+  const subs = recent ? [] : folders.filter(f => (searching ? !tag && plain(f.name).includes(needle) : at(f.parentId) === folderId)).sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }))
   const count = (id: string) => allDocs.filter(d => d.folderId === id).length + folders.filter(f => f.parentId === id).length
 
   const tap = async (d: Doc) => {
@@ -114,18 +122,29 @@ export function Library({ folderId, trash }: { folderId: string | null; trash: b
     <main class="body">
       {(syncState.status === 'busy' || syncState.status === 'error' || syncState.status === 'login') && <p role="status"><small>{syncState.msg}</small></p>}
       <div class="search"><Icon n="search" /><input type="search" placeholder="Tìm theo tên, nhãn hoặc nội dung" aria-label="Tìm kiếm" value={q} onInput={e => setQ(e.currentTarget.value)} /></div>
-      {!trash && (tags.length > 0 || allDocs.some(d => d.starred)) && <div class="chips">
+      {recent && <>
+        <div class="shortcuts">{SHORTCUTS.map(([n, l, f]) => <button key={l} onClick={f}><span><Icon n={n} /></span>{l}</button>)}</div>
+        <div class="head"><h2>Gần đây</h2><button onClick={() => go('/files')}>Xem tất cả</button></div>
+      </>}
+      {!recent && !trash && (tags.length > 0 || allDocs.some(d => d.starred)) && <div class="chips">
         {['*', ...tags].map(t => <button key={t} class={tag === t ? 'on' : ''} aria-pressed={tag === t} onClick={() => setTag(tag === t ? '' : t)}>{t === '*' ? 'Có sao' : t}</button>)}
       </div>}
       <div class="items">{!picked && subs.map(f => <div key={f.id} class="item" role="button" tabIndex={0} onClick={() => go(`/f/${f.id}`)}>
         <Icon n="folder" /><div class="grow"><b>{f.name}</b><small>{count(f.id)} mục</small></div>
         <IconBtn n="more" label={`Thao tác với ${f.name}`} onClick={e => { e.stopPropagation(); folderMenu(f, count(f.id)) }} />
       </div>)}</div>
-      <div class={`items ${settings.view}`}>{docs.map(d => <div key={d.id} class="item" role="button" tabIndex={0} onClick={() => tap(d)}>
-        {picked && <input type="checkbox" checked={picked.includes(d.id)} tabIndex={-1} aria-label={d.name} style={{ pointerEvents: 'none' }} />}
-        <div class="thumb">{d.pages[0] && <PageImg page={d.pages[0]} alt="" />}</div>
-        <div class="grow"><b>{d.starred && '★ '}{d.name}</b><small>{day(d.updatedAt)}, {d.pages.length} trang{d.rev !== d.baseRev && syncState.account ? ', chưa đồng bộ' : ''}{d.tags.length ? ` · ${d.tags.join(', ')}` : ''}</small></div>
-        {!picked && !trash && <IconBtn n="more" label={`Thao tác với ${d.name}`} onClick={e => { e.stopPropagation(); docMenu(d).catch(fail) }} />}
+      <div class={`items ${recent ? 'recent' : settings.view}`}>{docs.map(d => <div key={d.id} class={recent ? 'card' : 'wrap'}>
+        <div class="item" role="button" tabIndex={0} onClick={() => tap(d)}>
+          {picked && <input type="checkbox" checked={picked.includes(d.id)} tabIndex={-1} aria-label={d.name} style={{ pointerEvents: 'none' }} />}
+          <div class="thumb">{d.pages[0] && <PageImg page={d.pages[0]} alt="" />}</div>
+          <div class="grow"><b>{d.starred && '★ '}{d.name}</b><small>{day(d.updatedAt)}, {d.pages.length} trang{d.rev !== d.baseRev && syncState.account ? ', chưa đồng bộ' : ''}{d.tags.length ? ` · ${d.tags.join(', ')}` : ''}</small></div>
+          {!picked && !trash && <IconBtn n="more" label={`Thao tác với ${d.name}`} onClick={e => { e.stopPropagation(); docMenu(d).catch(fail) }} />}
+        </div>
+        {recent && <div class="acts">
+          <button disabled={!d.pages.length} onClick={() => exportDoc(d)}>Chia sẻ</button>
+          <button disabled={!d.pages.length} onClick={() => exportDoc(d, undefined, 'docx')}>Thành Word</button>
+          <button onClick={() => go(`/doc/${d.id}`)}>Xem</button>
+        </div>}
       </div>)}</div>
       {!docs.length && !subs.length && <div class="empty">
         {searching ? <><b>Không tìm thấy</b>Chỉ tìm được nội dung của những trang đã nhận dạng chữ.</>
@@ -133,9 +152,10 @@ export function Library({ folderId, trash }: { folderId: string | null; trash: b
           : <><b>Chưa có hồ sơ nào</b>Bấm Quét để chụp giấy tờ, hoặc nhập ảnh và PDF có sẵn.</>}
       </div>}
     </main>
-    {!trash && !picked && <div class="fab">
-      <button aria-label="Nhập ảnh hoặc PDF" onClick={add}><Icon n="image" /></button>
-      <button class="main" onClick={() => go(folderId ? `/cam/f/${folderId}` : '/cam')}><Icon n="camera" />Quét</button>
+    {!trash && !picked && <div class={`fab${home || !folderId ? ' up' : ''}`}>
+      {!home && <button aria-label="Nhập ảnh hoặc PDF" onClick={add}><Icon n="image" /></button>}
+      <button class="main round" aria-label={home ? 'Chụp mới' : 'Quét'} onClick={() => go(folderId ? `/cam/f/${folderId}` : '/cam')}><Icon n="camera" /></button>
     </div>}
+    {!trash && !folderId && !picked && <Tabs on={home ? '' : 'files'} />}
   </div>
 }

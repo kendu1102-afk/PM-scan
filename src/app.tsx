@@ -6,6 +6,7 @@ import { Editor } from './screens/Editor'
 import { Library } from './screens/Library'
 import { SettingsScreen } from './screens/Settings'
 import { TextScreen } from './screens/TextScreen'
+import { ToolsScreen } from './screens/Tools'
 import { hooks, store, useRoute } from './state'
 import { Icon, open, Overlays } from './ui'
 
@@ -34,7 +35,7 @@ function Lock({ onOk }: { onOk: () => void }) {
 }
 
 export function App() {
-  const [a, b, c, d] = useRoute()
+  const [a, b, c, d, e] = useRoute()
   const [locked, setLocked] = useState<boolean | null>(null)
   useEffect(() => {
     hasPin(store).then(setLocked)
@@ -49,12 +50,13 @@ export function App() {
   if (locked === null) return null
   if (locked) return <Lock onOk={() => setLocked(false)} />
   return <>
-    {a === 'cam' ? <Camera folderId={b === 'f' ? c : null} docId={b === 'd' ? c : undefined} />
-      : a === 'doc' && c === 'p' ? <Editor key={d} docId={b} pageId={d} />
+    {a === 'cam' ? <Camera folderId={b === 'f' ? c : null} docId={b === 'd' ? c : undefined} start={b === 'm' ? c : undefined} />
+      : a === 'doc' && c === 'p' ? <Editor key={d} docId={b} pageId={d} start={e} />
       : a === 'doc' && c === 'text' ? <TextScreen docId={b} />
-      : a === 'doc' ? <DocScreen key={b} id={b} />
+      : a === 'doc' ? <DocScreen key={b} id={b} select={c === 'select'} />
       : a === 'settings' ? <SettingsScreen />
-      : <Library key={`${a}${b}`} folderId={a === 'f' ? b : null} trash={a === 'trash'} />}
+      : a === 'tools' ? <ToolsScreen />
+      : <Library key={`${a}${b}`} folderId={a === 'f' ? b : null} trash={a === 'trash'} home={!a} picking={a === 'files' && b === 'pick'} />}
     <Overlays />
   </>
 }

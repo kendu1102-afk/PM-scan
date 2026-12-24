@@ -9,7 +9,7 @@ import { ocrPage } from './lib/ocr'
 import { buildPdf, importPdf, type Paper, type PdfOpts } from './lib/pdf'
 import { saveToDevice, shareFiles } from './lib/share'
 import { go, stampName, store } from './state'
-import { busy, Icon, open, prompt, toast } from './ui'
+import { busy, Icon, open, prompt, toast, IconBtn } from './ui'
 
 export const isFolder = (r: Rec): r is Folder => r.kind === 'folder' && !r.deletedAt && !r.purged
 export const isDoc = (r: Rec): r is Doc => r.kind === 'doc' && !r.deletedAt && !r.purged
@@ -74,12 +74,12 @@ export async function runOcr(id: string, say: (m: string) => void, again?: strin
   return (await store.doc(id))!
 }
 
-type Kind = 'pdf' | 'jpg' | 'long' | 'docx' | 'xlsx' | 'txt'
+export type Kind = 'pdf' | 'jpg' | 'long' | 'docx' | 'xlsx' | 'txt'
 const KINDS: [Kind, string][] = [['pdf', 'PDF'], ['jpg', 'Ảnh JPG'], ['long', 'Ảnh dài'], ['docx', 'Word'], ['xlsx', 'Excel'], ['txt', 'Văn bản']]
 const lastPdf: PdfOpts = { paper: 'A4', quality: 'high' }
 
-function ExportSheet({ doc, ids, close }: { doc: Doc; ids?: string[]; close: () => void }) {
-  const [kind, setKind] = useState<Kind>('pdf')
+function ExportSheet({ doc, ids, start, close }: { doc: Doc; ids?: string[]; start?: Kind; close: () => void }) {
+  const [kind, setKind] = useState<Kind | undefined>(start)
   const [o, set] = useState<PdfOpts>({ ...lastPdf, password: '', watermark: '' })
   const upd = (c: Partial<PdfOpts>) => { set({ ...o, ...c }); if (c.paper) lastPdf.paper = c.paper; if (c.quality) lastPdf.quality = c.quality }
   const needText = kind === 'docx' || kind === 'xlsx' || kind === 'txt'
@@ -110,9 +110,12 @@ function ExportSheet({ doc, ids, close }: { doc: Doc; ids?: string[]; close: () 
   }
   const Seg = <T extends string>({ v, items, on }: { v: T; items: [T, string][]; on: (v: T) => void }) =>
     <div class="seg">{items.map(([k, l]) => <button key={k} class={k === v ? 'on' : ''} aria-pressed={k === v} onClick={() => on(k)}>{l}</button>)}</div>
+  if (!kind) return <>
+    <h2>Chia sẻ {count} trang</h2>
+    <div class="menu">{KINDS.map(([k, l]) => <button key={k} onClick={() => setKind(k)}><Icon n={k === 'jpg' || k === 'long' ? 'image' : k === 'docx' ? 'word' : k === 'xlsx' ? 'grid' : k === 'txt' ? 'text' : 'file'} />{l}</button>)}</div>
+  </>
   return <>
-    <h2>Xuất {count} trang</h2>
-    <div class="field"><Seg v={kind} items={KINDS} on={setKind} /></div>
+    <div class="row" style={{ marginBottom: '12px' }}><IconBtn n="back" label="Chọn loại tệp khác" onClick={() => setKind(undefined)} /><h2 style={{ margin: 0 }}>{KINDS.find(k => k[0] === kind)![1]}, {count} trang</h2></div>
     {!needText && kind !== 'long' && <div class="field"><span>Chất lượng</span><Seg v={o.quality} items={[['high', 'Cao'], ['medium', 'Vừa'], ['low', 'Nhẹ']]} on={quality => upd({ quality })} /></div>}
     {kind === 'pdf' && <>
       <div class="field"><span>Khổ giấy</span><Seg<Paper> v={o.paper} items={[['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter'], ['fit', 'Theo ảnh']]} on={paper => upd({ paper })} /></div>
@@ -124,7 +127,7 @@ function ExportSheet({ doc, ids, close }: { doc: Doc; ids?: string[]; close: () 
     <div class="row"><button class="grow" onClick={() => run(saveToDevice)}>Lưu vào máy</button><button class="main grow" onClick={() => run(shareFiles)}>Chia sẻ</button></div>
   </>
 }
-export const exportDoc = (doc: Doc, ids?: string[]) => open<void>(close => <ExportSheet doc={doc} ids={ids} close={() => close()} />)
+export const exportDoc = (doc: Doc, ids?: string[], start?: Kind) => open<void>(close => <ExportSheet doc={doc} ids={ids} start={start} close={() => close()} />)
 
 export async function editTags(d: Doc) {
   const v = await open<string>(close => <form onSubmit={e => { e.preventDefault(); close((e.currentTarget.elements[0] as HTMLInputElement).value) }}>
