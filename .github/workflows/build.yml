@@ -17,7 +17,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }} # Client ID loại Web, không phải bí mật
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || '106848977752-f9189k0mc9gf85m04ce3orrr10fafit0.apps.googleusercontent.com' }} # Client ID loại Web, không phải bí mật
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       # Khóa ký phải cố định: đổi khóa thì Google từ chối đăng nhập và điện thoại không cho cập nhật đè
